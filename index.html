@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Simulador de Tanque Presurizado</title>
+<link rel="stylesheet" href="estilos.css" />
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div>
+      <p class="eyebrow">Mecánica de fluidos · Estática de fluidos</p>
+      <h1>Simulador de tanque presurizado</h1>
+      <p>Calcula el nivel de agua y la presión del aire cuando una bomba deja de poder elevar la presión de un tanque cilíndrico. Cambia cualquier dato para llevarlo a un caso real.</p>
+    </div>
+    <div class="ref">Basado en el problema P2.47<br>Mecánica de Fluidos — F. M. White</div>
+  </div>
+
+  <div class="mode-toggle">
+    <button id="btn-closed" class="active" onclick="setMode('closed')">Tanque cerrado (aire atrapado)</button>
+    <button id="btn-open" onclick="setMode('open')">Tanque abierto (sin tapa)</button>
+  </div>
+
+  <div class="grid">
+
+    <div class="card">
+      <h2><span class="num">1</span> Datos del tanque</h2>
+
+      <div class="field">
+        <label>Diámetro del tanque, D</label>
+        <div class="input-row"><input type="number" id="D" value="50" step="1" min="0.01" oninput="draw()"><span class="unit">cm</span></div>
+      </div>
+
+      <div class="field">
+        <label>Altura total del tanque, H<sub>total</sub></label>
+        <div class="input-row"><input type="number" id="Htotal" value="75" step="1" min="0.01" oninput="draw()"><span class="unit">cm</span></div>
+      </div>
+
+      <div class="field">
+        <label>Densidad del fluido, ρ</label>
+        <div class="input-row"><input type="number" id="rhoManual" value="998.2" step="0.1" min="0.01"><span class="unit">kg/m³</span></div>
+        <span class="hint">Se toma como constante durante todo el proceso (proceso isotérmico ⇒ temperatura y densidad del líquido no cambian). Agua a 20 °C ≈ 998.2 kg/m³.</span>
+      </div>
+
+      <div class="field">
+        <label>Gravedad, g</label>
+        <div class="input-row"><input type="number" id="gravity" value="9.81" step="0.01" min="0.01" oninput="onGravityInput()"><span class="unit">m/s²</span></div>
+        <span class="hint">Cambia este valor para simular el tanque en otro planeta o luna.</span>
+        <div class="preset-row">
+          <button type="button" class="chip active" data-g="9.81" onclick="setGravity(9.81)">Tierra</button>
+          <button type="button" class="chip" data-g="1.62" onclick="setGravity(1.62)">Luna</button>
+          <button type="button" class="chip" data-g="3.71" onclick="setGravity(3.71)">Marte</button>
+          <button type="button" class="chip" data-g="24.79" onclick="setGravity(24.79)">Júpiter</button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <h2><span class="num">2</span> Datos de la bomba</h2>
+      <div class="field">
+        <label>Presión de salida de la bomba, p<sub>bomba</sub></label>
+        <div class="input-row"><input type="number" id="pPump" value="175" step="1" min="0.01"><span class="unit">kPa</span></div>
+        <span class="hint">La bomba se detiene cuando ya no puede superar esta presión en el fondo del tanque.</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div id="closed-fields">
+        <h2><span class="num">3</span> Estado conocido (aire atrapado)</h2>
+        <div class="field">
+          <label>Altura de agua en ese instante, H₁</label>
+          <div class="input-row"><input type="number" id="H1" value="35" step="1" min="0" oninput="draw()"><span class="unit">cm</span></div>
+        </div>
+        <div class="field">
+          <label>Presión del aire en ese instante, p₁</label>
+          <div class="input-row"><input type="number" id="p1" value="110" step="1" min="0.01"><span class="unit">kPa</span></div>
+        </div>
+        <span class="hint">El aire atrapado se comprime isotérmicamente a medida que sube el agua: p·L = constante.</span>
+      </div>
+
+      <div id="open-fields" style="display:none;">
+        <h2><span class="num">3</span> Condición atmosférica</h2>
+        <div class="field">
+          <label>Presión atmosférica local, p<sub>atm</sub></label>
+          <div class="input-row"><input type="number" id="pAtm" value="101.325" step="0.1" min="0.01"><span class="unit">kPa</span></div>
+          <span class="hint">Como el tanque no tiene tapa, el aire de arriba está siempre a esta presión.</span>
+        </div>
+        <div class="field">
+          <label>Altura inicial para la simulación, H₀</label>
+          <div class="input-row"><input type="number" id="H0" value="0" step="1" min="0" oninput="draw()"><span class="unit">cm</span></div>
+          <span class="hint">Solo define desde dónde empieza a "verse" el llenado en la animación; el resultado de equilibrio no depende de este valor.</span>
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="solve()">Calcular</button>
+      <button class="btn-sim" id="btnSimulate" onclick="simulate()">▶ Simular llenado</button>
+      <button class="btn-secondary" onclick="loadExample()">Cargar datos del problema P2.47</button>
+    </div>
+
+    <div class="card viz-card">
+      <h2><span class="num">↻</span> Vista del tanque</h2>
+      <div class="svg-wrap" id="svgHost"></div>
+      <div class="alert warn" id="alertViz"></div>
+      <div class="legend">
+        <span><i class="swatch" style="background:#1F6E8C"></i>Agua</span>
+        <span id="legend-air"><i class="swatch" style="background:#E7A94C"></i>Aire atrapado</span>
+        <span><i class="swatch" style="background:#C1502E"></i>Bomba</span>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="results">
+    <div class="alert warn" id="alertWarn"></div>
+    <div class="alert ok" id="alertOk"></div>
+
+    <div class="results-grid" id="statsGrid"></div>
+
+    <div class="formula-box" id="formulaBox"></div>
+  </div>
+
+  <footer>
+    <p>Simulador educativo · valores en unidades SI (cm, kPa, °C) · desarrollado como material de apoyo</p>
+    <section>
+       <p>Correo: eulergonzales2007@gmail.com</p>
+       <p1>Programado por EFGF</p1><br>
+       <p2>&copy; 2025 eulergonzales2007. Todos los derechos reservados.</p2>
+       <img src="firma.PNG"/>
+    </section>
+  </footer>
+</div>
+<script src="js.js"></script>
+</body>
+</html>
